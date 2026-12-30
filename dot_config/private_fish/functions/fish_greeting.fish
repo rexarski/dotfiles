@@ -20,7 +20,16 @@ function fish_greeting
     end
 
     # Random shortcut reminder (edit ~/.config/fish/tips.txt)
-    set -l tips (string match -rv '^\s*(#|$)' < ~/.config/fish/tips.txt)
+    # Tips that start with a command name are skipped once that command no
+    # longer exists, so uninstalled tools drop out without editing the file.
+    # Key-binding tips (Ctrl+…, Alt+…, →) are always kept.
+    set -l tips
+    for t in (string match -rv '^\s*(#|$)' < ~/.config/fish/tips.txt)
+        set -l cmd (string split -f1 ' ' -- $t | string trim -c ',')
+        if string match -qr '\+|^→$' -- $cmd; or type -q -- $cmd
+            set -a tips $t
+        end
+    end
     if test (count $tips) -gt 0
         echo
         set_color brblack; echo -n 'tip  '; set_color normal
