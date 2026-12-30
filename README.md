@@ -16,7 +16,9 @@ in [CLAUDE.md](CLAUDE.md) before adding anything.
 │                                           the Brewfile changes
 ├── dot_gitignore_global                  → ~/.gitignore_global (the only global
 │                                           ignore; no ~/.config/git/ignore)
-├── private_dot_gitconfig.tmpl            → ~/.gitconfig  (template; portable paths)
+├── private_dot_gitconfig.tmpl            → ~/.gitconfig  (template; portable paths,
+│                                           commit signing, gh as the only
+│                                           https credential helper)
 ├── private_dot_npmrc                     → ~/.npmrc      (hardening: ignore-scripts,
 │                                           min-release-age; no tokens here)
 │
@@ -70,6 +72,7 @@ Naming conventions: `dot_X` → `.X` · `private_X` → mode 0600 ·
 ## Daily workflow
 
 ```fish
+chezmoi status                       # one line per target that differs
 chezmoi diff                         # preview pending changes (source → target)
 chezmoi -v apply                     # write source to target, verbose
 chezmoi re-add <path>                # pull a locally-edited target back into source
@@ -85,23 +88,62 @@ When `apply` prompts `diff/overwrite/all-overwrite/skip/quit`:
 
 ## Keeping machines in sync
 
-On the machine where you made changes:
+**Golden rule: one writer at a time, and pull before you edit.** A machine
+that only receives changes never needs to commit; a machine about to edit
+must start from `origin/main`, or you get divergence and hand-merge work.
+
+### Machine A — the one you edited on
 
 ```fish
+chezmoi update -v                     # 1. start from origin/main (golden rule)
+chezmoi status                        # 2. anything still pending?
+chezmoi apply -v                      # 3. write targets here first, check they work
 chezmoi cd
-git add -p; git commit; git push      # conventional commits (enforced by
-                                      # .githooks/commit-msg), signed
+git status -sb                        # 4. confirm what is about to go in
+git add -p; git commit                #    conventional + signed (hook enforces):
+                                      #    feat|fix|chore(<scope>): <what>
+git diff HEAD~1 --stat                # 5. what the other machine will get
+git push
 ```
 
-On every other machine:
+Only push once the targets on this machine actually work — you are handing
+the same rendered files to every other machine.
+
+### Machine B — and every other machine
 
 ```fish
-chezmoi update -v                     # git pull + apply in one step
-# (skill config + links and Pi config arrive with the apply)
+chezmoi update -v                     # 1. git pull + apply in one step
+chezmoi status                        # 2. must be empty when it finishes
 ```
 
-`chezmoi update` fails politely if the local source repo is dirty — commit
-or stash there first. If `apply` hits a prompt, follow the protocol above.
+`chezmoi update` pulls the source and applies in one go. `run_onchange_*`
+scripts fire automatically when their content changed (skill links,
+`pi update --extensions`, `brew bundle`). Secret templates are `create_`:
+they only render when the target is missing, so nothing happens on a normal
+sync — see **Secrets** for rotation.
+
+### If `chezmoi update` fails on B
+
+| symptom | what it means | fix |
+| ------- | ------------- | --- |
+| `git pull` refuses, source repo dirty | B has local source edits (often `re-add` leftovers) | `chezmoi cd && chezmoi diff` → commit with a message, or discard with `git checkout -- <path>` |
+| `pull` reports diverged branches | both machines committed since the last sync | `git pull --rebase`, resolve, `git add`, `git rebase --continue` |
+| local edit is byte-identical to the incoming commit | the same change was made on both machines | `git checkout -- <paths>` then `git pull --ff-only` |
+| `apply` prompts `diff/overwrite/skip/quit` | B's target is newer than the source | **`quit`**, then `chezmoi re-add <path>` and commit — never `overwrite` a hand edit |
+| `op` prompts or errors during apply | 1Password CLI integration is off | turn on 1Password → Settings → Developer → *Integrate with 1Password CLI*, or ignore: `create_` files skip when present |
+
+Never resolve a sync by editing both the source and the target by hand.
+`chezmoi re-add <path>` is the only sanctioned target → source direction.
+
+After a sync, a clean `chezmoi status` plus `git -C ~/.local/share/chezmoi
+status -sb` showing `## main...origin/main` is the whole check.
+
+### First sync on a machine that has never synced
+
+Just run the **New machine bootstrap** section below; `chezmoi init --apply`
+fetches the source and applies it in one step. Configs deliberately *not*
+tracked (zed, `~/.claude/settings.json`, btop, gh, opencode, yazi plugins)
+must be set up by hand on each machine — that is by design, not drift.
 
 ## Skills
 
@@ -180,14 +222,21 @@ chezmoi init --apply rexarski/dotfiles
 
 # 2. enable the repo hooks (conventional-commit check)
 git -C ~/.local/share/chezmoi config core.hooksPath .githooks
+
+# 3. gh must be logged in before any push: the gitconfig uses
+#    `gh auth git-credential` as the ONLY credential helper for
+#    github.com / gist.github.com (it resets osxkeychain).
+gh auth login -h github.com
+gh auth status                        # expect: Logged in
+
 ya pkg install                        # yazi plugins/flavors from package.toml
 
-# 3. Pi extensions + secrets
+# 4. Pi extensions + secrets
 #    Pi extensions arrive via run_onchange_91-pi-extensions.sh
 #    (pi update --extensions); 1Password secrets render once the CLI
 #    integration is on (see Secrets)
 
-# 4. commit signing (see next section)
+# 5. commit signing (see next section)
 ```
 
 ## Commit signing on a new machine
