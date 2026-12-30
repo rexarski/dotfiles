@@ -1,0 +1,37 @@
+{
+  "lastChangelogVersion": "1.12.0",
+  "theme": "zed-light/zed-dark",
+  "defaultProvider": "radius",
+  "defaultModel": "deepseek-v4.1-flash-1214",
+  "packages": [
+    "npm:pi-claude-bridge",
+    "npm:pi-sandbox",
+    "npm:pi-subagents",
+    "npm:pi-web-access",
+    "npm:pi-context-view",
+    "npm:modern-web-guidance",
+    "npm:timestamp-pi",
+    "npm:pi-mcp-adapter",
+    "npm:openwiki",
+    "npm:@juicesharp/rpiv-ask-user-question",
+    "npm:@tw93/waza",
+    "npm:pi-zentui"
+  ],
+  "radiusIntroShown": true,
+  "quietStartup": false,
+  "hideThinkingBlock": true,
+  "npmCommand": [
+    "npm",
+    "--min-release-age=0"
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.91.0",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.49.0",
+    "{\"source\":\"npm:pi-context-view\",\"scope\":\"user\"}": "0.11.1",
+    "{\"source\":\"npm:pi-mcp-adapter\",\"scope\":\"user\"}": "7.0.1",
+    "{\"source\":\"npm:@narumitw/pi-sync\",\"scope\":\"user\"}": "0.73.3"
+  },
+  "extensions": [
+    "-builtin:mcp"
+  ]
+}

@@ -6,7 +6,7 @@ brew "chezmoi"
 brew "fish"
 brew "gh"
 brew "jq"
-brew "node"   # for `npm install -g skills`
+brew "node"   # for npm-based Pi extensions
 
 cask "1password"
 cask "1password-cli"   # `op`, for 1Password-backed secret templates

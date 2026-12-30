@@ -10,14 +10,11 @@ in [CLAUDE.md](CLAUDE.md) before adding anything.
 ~/.local/share/chezmoi/
 ├── README.md, CLAUDE.md                  repo docs (in .chezmoiignore, never applied)
 ├── scripts/                              repo-only helpers (in .chezmoiignore;
-│   ├── update-skills.fish                  run from here, not rendered into ~/)
-│   ├── list-uncaptured-skills.fish
-│   ├── skills-manifest.sh                  writes skills.txt          ┐ run by
-│   └── tinycast-manifest.sh                writes tinycast-extensions ┘ the hook
+│   └── tinycast-manifest.sh                writes tinycast-extensions ┐ run by
+│                                                                     ┘ the hook
 ├── .githooks/                            repo-only (core.hooksPath)
-│   ├── pre-commit                          refreshes + stages both manifests
+│   ├── pre-commit                          refreshes + stages the tinycast manifest
 │   └── commit-msg                          rejects non-conventional messages
-├── skills.txt                            installed-skills snapshot (generated)
 ├── tinycast-extensions.txt               Tinycast extension names (generated)
 ├── dot_Brewfile                          → ~/.Brewfile   (curated bootstrap deps)
 ├── run_onchange_install-packages.sh.tmpl   runs `brew bundle --global` when
@@ -37,6 +34,19 @@ in [CLAUDE.md](CLAUDE.md) before adding anything.
 │   │                                         like Orca rewrite it)
 │   └── hooks/executable_context-mode-cache-heal.mjs
 │
+├── dot_pi/                               → ~/.pi/agent/
+│   ├── settings.json                       prefs + packages (Pi rewrites it —
+│   │                                         re-add, see Daily workflow)
+│   ├── zentui.json                         footer, statusline/editor, working line
+│   ├── mcp.json, sandbox.json              MCP servers; sandbox allowlists
+│   ├── themes/                             zed themes
+│   ├── extensions/                         custom-header.ts, sandbox-compact.ts
+│   └── exact_skills/                       canonical skills; extra dirs removed
+│
+├── run_onchange_90-pi-skill-links.sh     links ~/.agents/skills + ~/.claude/skills
+│                                           → ../../.pi/agent/skills/<name>
+├── run_onchange_91-pi-extensions.sh      `pi update --extensions` when changed
+│
 ├── dot_config/                           → ~/.config/
 │   ├── private_fish/                       config.fish, fish_plugins, tide config,
 │   │                                       functions/fish_greeting.fish, tips.txt
@@ -53,7 +63,10 @@ in [CLAUDE.md](CLAUDE.md) before adding anything.
 Not tracked on purpose: configs that apps rewrite themselves (zed,
 `~/.claude/settings.json`, btop, gh, opencode, app `.plist`s), logs-only
 dirs (mole, herdr), and generated trees (`~/.config/emacs`, yazi
-plugins). They drift per machine and would only churn. Paths in tracked files use `$HOME` / `{{ .chezmoi.homeDir }}`,
+plugins). They drift per machine and would only churn. Pi runtime state
+(`~/.pi/agent/{sessions,npm,install,bin,git,*-cache*,models-store.json,trust.json,auth.json,pi-pretty,claude-bridge}`)
+stays local too — `auth.json` holds credentials and must never be tracked.
+Paths in tracked files use `$HOME` / `{{ .chezmoi.homeDir }}`,
 never `/Users/<name>/`, and nothing branches on hostname.
 
 Naming conventions: `dot_X` → `.X` · `private_X` → mode 0600 ·
@@ -89,7 +102,7 @@ On every other machine:
 
 ```fish
 chezmoi update -v                     # git pull + apply in one step
-# skills are not synced — pick what you want from skills.txt (see Skills)
+# (skill config + links and Pi config arrive with the apply)
 ```
 
 `chezmoi update` fails politely if the local source repo is dirty — commit
@@ -97,32 +110,30 @@ or stash there first. If `apply` hits a prompt, follow the protocol above.
 
 ## Skills
 
-Skills are **per machine, not synced**. chezmoi does not track
-`~/.agents/.skill-lock.json`; instead every commit here regenerates
-`skills.txt` — one `source<TAB>name` line per installed skill — so other
-machines can install what they want:
+Skills are **synced as files**. The canonical copy is `~/.pi/agent/skills/`
+(source: `dot_pi/agent/exact_skills/`), the only default root Pi reads;
+`~/.agents/skills/` and `~/.claude/skills/` are symlinks to it, rebuilt by
+`run_onchange_90-pi-skill-links.sh`:
 
 ```fish
-grep -v '^#' ~/.local/share/chezmoi/skills.txt      # what the last machine had
-skills add tw93/Waza -g -y -s hunt                   # install one
+chezmoi add ~/.pi/agent/skills/<name>      # track a new skill, then commit
+chezmoi re-add ~/.pi/agent/skills          # pick up edits / removals
 ```
 
-- `~/.agents/skills/` — real skill dirs, owned by the `skills` CLI.
-- `~/.claude/skills/` — symlinks made by the CLI, plus two app-owned dirs
-  to leave alone: `rex` (Rex terminal app) and `synced/` (claude.ai sync).
-- Rex's and Orca's skills are left out of skills.txt: each app installs
-  and updates its own on every machine.
-- Upstream packs rename and drop skills, so `skills remove` can be
-  one-way. Removing a skill locally is not "temporary".
-
-Helper scripts (`scripts/`, not rendered into `~/`):
-
-```fish
-set src ~/.local/share/chezmoi
-$src/scripts/update-skills.fish          # skills update, or per-skill refresh
-$src/scripts/list-uncaptured-skills.fish # dirs not in the local lockfile
-$src/scripts/skills-manifest.sh          # regenerate skills.txt by hand
-```
+- `exact_skills/` is `exact_`: a skill dir removed from the source is also
+  removed on every machine at `chezmoi apply`.
+- The link script only manages names that exist under `~/.pi/agent/skills/`
+  and refuses to overwrite a real path, so Claude-only dirs
+  (`~/.claude/skills/synced/`, other apps' own skills) stay untouched.
+- Package-provided skills (`@tw93/waza`, `openwiki`, `modern-web-guidance`,
+  …) come from `packages` in `settings.json` and load from npm directly —
+  never copy them into `skills/` too, or the same-name copy shadows the
+  package version.
+- Authoring repo: `~/Developer/skills` (github `rexarski/skills`). Copy a
+  finished skill into `~/.pi/agent/skills/` (or straight into the source)
+  and commit.
+- The old `skills` CLI / `skills.txt` manifest flow was retired in Dec 2026;
+  its lockfile is archived outside the repo.
 
 ## Tinycast
 
@@ -170,16 +181,16 @@ there. Install fish/git/gh with the distro's package manager first.
 # 1. Homebrew (https://brew.sh), then:
 brew install chezmoi
 chezmoi init --apply rexarski/dotfiles
-#    └─ writes all configs AND runs run_onchange_install-packages:
-#       brew bundle --global + npm install -g skills
+#    └─ writes all configs (incl. ~/.pi/agent + skills) AND runs
+#       run_onchange_install-packages: brew bundle --global
 
-# 2. enable the repo hooks (skills.txt refresh + conventional-commit check)
+# 2. enable the repo hooks (tinycast manifest + conventional-commit check)
 git -C ~/.local/share/chezmoi config core.hooksPath .githooks
 ya pkg install                        # yazi plugins/flavors from package.toml
 
-# 3. skills / Tinycast extensions (optional, selective)
-skills add <source> -g -y -s <name>   # from skills.txt
-#                                       tinycast-extensions.txt → Tinycast store
+# 3. Tinycast extensions (optional, selective)
+#    tinycast-extensions.txt → Tinycast store; Pi extensions arrive via
+#    run_onchange_91-pi-extensions.sh (pi update --extensions)
 #    1Password secrets render once the CLI integration is on (see Secrets)
 
 # 4. commit signing (see next section)

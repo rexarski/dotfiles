@@ -1,0 +1,29 @@
+{
+  "network": {
+    "allowedDomains": [
+      "rexarski.com",
+      "formulae.brew.sh",
+      "www.reddit.com",
+      "api.github.com",
+      "github.com",
+      "stephango.com",
+      "raw.githubusercontent.com"
+    ],
+    "allowSSHAgentSocket": true
+  },
+  "filesystem": {
+    "allowRead": [
+      ".",
+      "~/.config",
+      "~/.local",
+      "Library",
+      "~/.gitconfig",
+      "~/.gitignore_global",
+      "~/.ssh"
+    ],
+    "allowWrite": [
+      ".",
+      "/tmp"
+    ]
+  }
+}
