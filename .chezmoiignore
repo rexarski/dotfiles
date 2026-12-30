@@ -1,8 +1,6 @@
 # repo-only files, never rendered into ~/
 README.md
 CLAUDE.md
-scripts
-tinycast-extensions.txt
 .githooks
 
 # macOS-only: skip on Linux and anything else

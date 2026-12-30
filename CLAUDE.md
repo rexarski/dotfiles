@@ -116,12 +116,10 @@ the private key never leaves 1Password.
 ## Git hooks
 
 `.githooks/` (repo-only, enable per clone with
-`git config core.hooksPath .githooks`): `pre-commit` regenerates and
-stages `tinycast-extensions.txt`; `commit-msg` rejects
-non-conventional messages. The tinycast manifest reflects the *last
-committing machine*; never hand-edit it. Tinycast settings/clipboard/extension
-files are never tracked (binary, churny, private).
-Don't bypass with `--no-verify`.
+`git config core.hooksPath .githooks`): only `commit-msg` remains — it rejects
+non-conventional commit messages. The old `pre-commit` manifest refresh
+(`tinycast-extensions.txt`, `skills.txt`) was retired in Dec 2026 and must not
+come back. Don't bypass the hook with `--no-verify`.
 
 ## Keep the README in sync
 
